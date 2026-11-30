@@ -1,3 +1,4 @@
+import json
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal
@@ -10,19 +11,26 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, computed_field, model_validator
 
+from credit_risk.features import loan_percent_income as compute_loan_percent_income
+
 BASE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR / "static"
+MODEL_PATH = BASE_DIR / "models" / "credit_risk_model.joblib"
+MODEL_CARD_PATH = BASE_DIR / "models" / "model_card.json"
 
 ml_model = {}
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # The .pkl file holds a dict: {"model": ..., "threshold": ..., "features": [...]}
-    artifact = joblib.load(BASE_DIR / "credit_risk_model.pkl")
+    # Built by `python -m credit_risk.train`. A dict with the fitted model, the
+    # decision threshold, the feature order and metadata.
+    artifact = joblib.load(MODEL_PATH)
     ml_model["model"] = artifact["model"]
     ml_model["threshold"] = artifact["threshold"]
     ml_model["features"] = artifact["features"]
+    ml_model["version"] = artifact["version"]
+    ml_model["card"] = json.loads(MODEL_CARD_PATH.read_text(encoding="utf-8"))
 
     yield
 
@@ -88,18 +96,18 @@ class LoanApplication(BaseModel):
     @model_validator(mode="after")
     def check_loan_vs_income(self):
         # The largest loan-to-income ratio in the training data is 0.83. Ratios above 1
-        # are far outside what the model has seen, and it returns a probability of 1.0.
+        # are far outside what the model has seen.
         if self.loan_amnt > self.person_income:
             raise ValueError("loan_amnt cannot be more than person_income")
         return self
 
-    # Derived on the server, the same way the training data defines it
+    # Derived on the server with the same function used in training
     # (loan_amnt / person_income, rounded to 2 decimals), so clients cannot
     # send a value that disagrees with the loan amount and income.
     @computed_field
     @property
     def loan_percent_income(self) -> float:
-        return round(self.loan_amnt / self.person_income, 2)
+        return compute_loan_percent_income(self.loan_amnt, self.person_income)
 
 
 @app.get("/", include_in_schema=False)
@@ -109,8 +117,17 @@ def home():
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "model_loaded": "model" in ml_model}
+    return {
+        "status": "ok",
+        "model_loaded": "model" in ml_model,
+        "model_version": ml_model.get("version"),
+    }
 
+
+@app.get("/model-info")
+def model_info():
+    """Model card: training data, test-set metrics, decision threshold and limitations."""
+    return ml_model["card"]
 
 
 @app.post("/predict")
