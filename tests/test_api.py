@@ -44,6 +44,10 @@ def test_home_page_and_static_files(client):
     assert client.get("/static/style.css").status_code == 200
 
 
+def test_home_page_answers_head_requests(client):
+    assert client.head("/").status_code == 200
+
+
 def test_model_info(client):
     card = client.get("/model-info").json()
     assert card["metrics"]["test"]["deployed_model"]["roc_auc"] > 0.9

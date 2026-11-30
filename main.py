@@ -110,7 +110,8 @@ class LoanApplication(BaseModel):
         return compute_loan_percent_income(self.loan_amnt, self.person_income)
 
 
-@app.get("/", include_in_schema=False)
+# HEAD is allowed too: Render and uptime monitors probe the home page with HEAD requests.
+@app.api_route("/", methods=["GET", "HEAD"], include_in_schema=False)
 def home():
     return FileResponse(STATIC_DIR / "index.html")
 
