@@ -1,0 +1,157 @@
+{
+  "model": "XGBoost with monotonic constraints, probabilities clipped to [0.001, 0.999]",
+  "version": "20261121-151146-df1d64f",
+  "trained_at": "2026-11-21T15:11:46+00:00",
+  "git_sha": "df1d64f5e1c75cf99f6d408ed831fcab81a54cfd-dirty",
+  "intended_use": "Portfolio demonstration of probability-of-default modelling. Not for real lending decisions.",
+  "data": {
+    "source": "credit_risk_dataset.csv",
+    "raw_rows": 32581,
+    "clean_rows": 32409,
+    "default_rate": 0.2187,
+    "fit_rows": 20741,
+    "validation_rows": 5186,
+    "test_rows": 6482,
+    "missing_emp_length_rows_kept": 887,
+    "age_range": [
+      20,
+      94
+    ]
+  },
+  "features": [
+    "person_age",
+    "person_income",
+    "person_emp_length",
+    "loan_amnt",
+    "loan_int_rate",
+    "loan_percent_income",
+    "cb_person_cred_hist_length",
+    "loan_grade",
+    "cb_person_default_on_file",
+    "person_home_ownership",
+    "loan_intent"
+  ],
+  "monotone_constraints": {
+    "loan_grade": 1,
+    "loan_int_rate": 1,
+    "loan_percent_income": 1,
+    "cb_person_default_on_file": 1
+  },
+  "calibration": {
+    "method": "none",
+    "cv_log_loss_on_validation": {
+      "none": 0.1925,
+      "sigmoid": 0.1924,
+      "isotonic": 0.192
+    },
+    "rule": "calibrate only if log loss improves by >= 1%"
+  },
+  "probability_bounds": [
+    0.001,
+    0.999
+  ],
+  "decision": {
+    "threshold": 0.1667,
+    "method": "cost-based: threshold = 1 / (1 + cost_ratio)",
+    "cost_ratio": 5.0,
+    "assumption": "Approving an applicant who defaults costs 5x as much as rejecting an applicant who would have repaid.",
+    "f1_optimal_threshold_for_comparison": 0.4874
+  },
+  "hyperparameters": {
+    "colsample_bytree": 0.9861007321563079,
+    "gamma": 0.9145303232274571,
+    "learning_rate": 0.13901224934520615,
+    "max_depth": 6,
+    "min_child_weight": 4,
+    "n_estimators": 549,
+    "reg_alpha": 0.04187023176257685,
+    "reg_lambda": 1.8830411164464738,
+    "subsample": 0.8904365334890646
+  },
+  "search": {
+    "n_iter": 40,
+    "cv_folds": 5,
+    "scoring": "average_precision",
+    "seed": 42
+  },
+  "metrics": {
+    "test": {
+      "deployed_model": {
+        "roc_auc": 0.9494,
+        "gini": 0.8988,
+        "pr_auc": 0.9082,
+        "ks": 0.7668,
+        "brier": 0.0508,
+        "log_loss": 0.1846,
+        "roc_auc_ci95": [
+          0.9423,
+          0.9559
+        ],
+        "pr_auc_ci95": [
+          0.8969,
+          0.9186
+        ],
+        "at_threshold": {
+          "threshold": 0.1667,
+          "precision": 0.6728,
+          "recall": 0.854,
+          "f1": 0.7526,
+          "approval_rate": 0.7223,
+          "confusion": {
+            "tn": 4475,
+            "fp": 589,
+            "fn": 207,
+            "tp": 1211
+          }
+        },
+        "at_f1_optimal_threshold": {
+          "threshold": 0.4874,
+          "precision": 0.9464,
+          "recall": 0.7588,
+          "f1": 0.8423,
+          "approval_rate": 0.8246,
+          "confusion": {
+            "tn": 5003,
+            "fp": 61,
+            "fn": 342,
+            "tp": 1076
+          }
+        },
+        "min_probability": 0.001,
+        "max_probability": 0.999
+      },
+      "xgboost_raw_unclipped": {
+        "roc_auc": 0.9494,
+        "gini": 0.8988,
+        "pr_auc": 0.9082,
+        "ks": 0.7668,
+        "brier": 0.0508,
+        "log_loss": 0.1846
+      },
+      "logistic_regression_baseline": {
+        "roc_auc": 0.8731,
+        "gini": 0.7463,
+        "pr_auc": 0.7215,
+        "ks": 0.6134,
+        "brier": 0.1022,
+        "log_loss": 0.3398
+      }
+    },
+    "fit_roc_auc": 0.98,
+    "cv_pr_auc": 0.9007
+  },
+  "library_versions": {
+    "python": "3.13.5",
+    "scikit-learn": "1.9.0",
+    "xgboost": "3.4.1",
+    "pandas": "3.0.1",
+    "numpy": "2.1.1",
+    "scipy": "1.18.1"
+  },
+  "limitations": [
+    "loan_grade and loan_int_rate come from the lender's own risk assessment, so the model partly reuses that judgement.",
+    "person_age is an input; in many jurisdictions age needs a fair-lending review.",
+    "Training data covers ages 20-94; the API accepts 18-100.",
+    "Public dataset of unknown origin and time period; not validated on real applicants."
+  ]
+}

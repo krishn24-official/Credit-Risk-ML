@@ -101,3 +101,90 @@ the same results as before. `node --check static/script.js` passes.
 
 Loans between 0.84× and 1× income are still accepted. A ratio of 1.0 returns 1.0, because of
 the isotonic calibration noted above.
+
+## Step 3: Reproducible training script (2026-11-21)
+
+Goal: rebuild the model with one command instead of a notebook that was run out of order,
+and fix the modelling problems found in the audit. **The live app still uses the old
+`credit_risk_model.pkl`.** The new model is saved in `models/` and is not deployed yet.
+
+```
+python -m credit_risk.train            # full run, about 2 minutes
+python -m credit_risk.train --help     # options: --seed, --n-iter, --cost-ratio, --bootstrap
+```
+
+### New package `credit_risk/`
+
+| File | Contents |
+|---|---|
+| `features.py` | Feature lists, allowed category values, monotonic constraints, `loan_percent_income()` and the preprocessing for tree and linear models. |
+| `data.py` | `load_raw()`, `clean()`, and a stratified fit / validation / test split (64 / 16 / 20%). |
+| `evaluate.py` | ROC-AUC, PR-AUC, Gini, KS, Brier, log loss, metrics at a threshold, bootstrap confidence intervals. |
+| `model.py` | `ClippedProbabilityModel`: keeps every probability between 0.1% and 99.9%. |
+| `train.py` | The command above. Writes `models/credit_risk_model.joblib` and `models/model_card.json`. |
+
+### Fixes compared with the notebook
+
+| Problem | Fix |
+|---|---|
+| `person_emp_length <= person_age` silently dropped all 887 applicants with missing employment length (31.5% default rate vs 21.9%). | Missing values are kept, imputed, and flagged with a "was missing" column. |
+| Training used the dataset's `loan_percent_income`, which disagrees with `amount / income` in ~3% of rows. The API computes it. | Training recomputes it with the same function as the API. |
+| Cleaning rules differed from the API (`emp <= age` vs `emp <= age - 14`). | Training uses the API's rules. Only the 2 rows with 123 years of employment are removed. |
+| The model was not monotonic: grade D scored 0.435 but grade E scored 0.178; lowering the loan-to-income ratio from 0.27 to 0.01 raised risk from 4.8% to 25.8%. | Monotonic constraints: risk can only rise with grade, interest rate, loan-to-income ratio and a previous default. Grade is encoded A=0 … G=6 so the constraint applies. |
+| Class weighting (`scale_pos_weight=3.6`) inflated probabilities, then isotonic calibration corrected them and produced exact 0% and 100% for 15.7% of applicants. | No class weighting. Calibration is tested on the validation set and used only if it improves log loss by ≥1%. It didn't (0.1925 none vs 0.1924 sigmoid vs 0.1920 isotonic), so none is applied. Probabilities are clipped to [0.001, 0.999]. |
+| Threshold chosen by F1, which treats a missed defaulter and a rejected good applicant as equally costly. | Cost-based threshold `1 / (1 + cost_ratio)`. Default `--cost-ratio 5`: approving a defaulter costs 5× as much as rejecting a good applicant. |
+| Search had no seed, sampled learning rate uniformly (82% of samples above 0.1), 150 iterations. | Fixed seed, log-scale learning rate and regularisation, 40 iterations. Same data and libraries give the same model (checked: two runs gave identical results). |
+| 5 calibrated copies of the model: 5.6 MB file, ~71 ms per prediction. | One model: 0.19 MB, ~17 ms per prediction. |
+
+### Results on the test set (6,482 applicants, includes those with missing employment length)
+
+| Metric | New model | Old deployed model* |
+|---|---|---|
+| ROC-AUC | 0.949 (95% CI 0.942–0.956) | 0.953 |
+| PR-AUC | 0.908 (95% CI 0.897–0.919) | 0.910 |
+| Brier score (lower is better) | 0.051 | 0.050 |
+| KS / Gini | 0.767 / 0.899 | not measured |
+| Exactly 0% or 100% | none | 15.7% of applicants |
+| Monotonic in grade and loan-to-income | yes | no |
+| Logistic regression baseline ROC-AUC | 0.873 | 0.875 |
+
+\* The old model's numbers come from its own test set, which excluded the higher-risk
+applicants with missing employment length, so it was an easier test. Ranking quality is
+essentially unchanged; the new model is honest about its probabilities and behaves sensibly.
+
+Decision threshold trade-off on the test set (1,418 defaulters):
+
+| Cost ratio | Threshold | Precision | Recall | Approval rate | Missed defaulters | Good applicants rejected |
+|---|---|---|---|---|---|---|
+| 1 | 0.500 | 0.951 | 0.757 | 82.6% | 344 | 55 |
+| 2 | 0.333 | 0.876 | 0.794 | 80.2% | 292 | 159 |
+| 3 | 0.250 | 0.796 | 0.824 | 77.4% | 250 | 299 |
+| **5 (default)** | **0.167** | **0.673** | **0.854** | **72.2%** | **207** | **589** |
+| 8 | 0.111 | 0.579 | 0.893 | 66.2% | 152 | 922 |
+
+### Verified
+
+- The new artifact works with the current API unchanged: Strong 0.0025, Average 0.0427,
+  Risky 0.999 (no longer exactly 1.0).
+- Two full runs with the same seed produced identical metrics.
+
+### Not done yet
+
+The app does not use the new model yet (`main.py` still loads `credit_risk_model.pkl`).
+Switching it, adding a `/model-info` endpoint and tests come in later steps.
+
+## Step 4: Deploy the retrained model, tests and README (2026-11-30)
+
+| Where | What changed | Why |
+|---|---|---|
+| `main.py` | Loads `models/credit_risk_model.joblib` instead of `credit_risk_model.pkl`. | The live app now uses the monotonic model from step 3. |
+| `main.py` | `loan_percent_income` uses `credit_risk.features.loan_percent_income`. | One function for training and serving, so they cannot drift apart. |
+| `main.py` | New `GET /model-info` returns the model card. `/health` also returns `model_version`. | The metrics and limitations can be checked on the live app. |
+| `credit_risk_model.pkl` | Removed from the repo (still in git history). | Replaced by the new model, and the old one had the problems listed in step 3. |
+| `static/index.html` | "Calibrated XGBoost" changed to "Monotonic XGBoost". | No calibration is applied to the new model. |
+| `tests/test_api.py`, `pytest.ini`, `requirements-dev.txt` | 18 API tests against the real model: responses, input validation, monotonicity in grade, interest rate and previous default, probabilities never exactly 0 or 1. | Step 2 from the plan. Two of these tests fail against the old model. |
+| `.github/workflows/tests.yml` | Runs the tests on every push to `main` and `dev` and on pull requests. | |
+| `README.md` | New. | The repo had no README. |
+
+The decision threshold changes from 0.411 (F1-based) to 0.167 (cost-based, see step 3), so
+more applicants are marked High Risk. The UI reads the threshold from the API.
