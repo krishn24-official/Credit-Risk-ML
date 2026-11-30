@@ -632,14 +632,25 @@ input[type="range"]:focus-visible { outline: 2px solid var(--accent); outline-of
 .result-card[data-state="high"] .gauge-fill { stroke: var(--critical); }
 
 .threshold-mark line {
-  stroke: var(--ink);
-  stroke-width: 2.5;
+  stroke: var(--muted);
+  stroke-width: 2;
   stroke-linecap: round;
+  stroke-dasharray: 3 3;
 }
 
-.threshold-mark { opacity: 0; transition: opacity 0.5s 0.4s; }
+.threshold-label {
+  font-size: 9px;
+  fill: var(--muted);
+  font-family: var(--font);
+  dominant-baseline: middle;
+}
+
+.threshold-mark,
+.threshold-label { opacity: 0; transition: opacity 0.5s 0.4s; }
 .result-card[data-state="low"] .threshold-mark,
-.result-card[data-state="high"] .threshold-mark { opacity: 1; }
+.result-card[data-state="high"] .threshold-mark,
+.result-card[data-state="low"] .threshold-label,
+.result-card[data-state="high"] .threshold-label { opacity: 1; }
 
 .gauge-axis { font-size: 10px; fill: var(--muted); font-family: var(--font); }
 
