@@ -39,6 +39,8 @@
   const ratioFill = $("#ratioFill");
   const gaugeFill = $("#gaugeFill");
   const thresholdMark = $("#thresholdMark");
+  const thresholdTitle = $("#thresholdTitle");
+  const thresholdLabel = $("#thresholdLabel");
   const probOut = $("#probOut");
   const verdict = $("#verdict");
   const verdictTitle = $("#verdictTitle");
@@ -210,7 +212,9 @@
     const from = parseFloat(el.dataset.value || "0");
     const start = performance.now();
     const step = (now) => {
-      const t = Math.min((now - start) / duration, 1);
+      // The frame timestamp can be slightly earlier than `start`. Without the lower
+      // bound, t < 0 makes the easing negative and the first frame shows e.g. "-4.9%".
+      const t = Math.min(Math.max((now - start) / duration, 0), 1);
       const eased = 1 - Math.pow(1 - t, 4);
       el.textContent = fmtPct(from + (to - from) * eased);
       if (t < 1) requestAnimationFrame(step);
@@ -218,6 +222,18 @@
     };
     requestAnimationFrame(step);
     el.dataset.value = String(to);
+  }
+
+  // Puts a "cutoff" label just above the tick's outer end, so the tick is not mistaken
+  // for a needle. The gauge's centre is (120, 120); 0% is at the left end of the arc.
+  // x is clamped so the label stays inside the gauge on narrow screens.
+  function placeThresholdLabel(t) {
+    const angle = Math.PI * (1 - t);
+    const x = 120 + 116 * Math.cos(angle);
+    const y = 120 - 116 * Math.sin(angle) - 10;
+    thresholdLabel.setAttribute("x", Math.min(Math.max(x, 16), 224).toFixed(1));
+    thresholdLabel.setAttribute("y", y.toFixed(1));
+    thresholdTitle.textContent = `Decision cutoff: ${fmtPct(t)}. Applicants at or above it are High Risk.`;
   }
 
   function renderResult(data) {
@@ -229,6 +245,7 @@
     resultCard.dataset.state = state;
     gaugeFill.style.strokeDasharray = `${Math.max(p * 100, 0.5)} 200`;
     thresholdMark.setAttribute("transform", `rotate(${(t - 0.5) * 180} 120 120)`);
+    placeThresholdLabel(t);
     animateNumber(probOut, p);
 
     verdict.dataset.state = state;
