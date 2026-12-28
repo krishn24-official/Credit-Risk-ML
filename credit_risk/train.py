@@ -31,7 +31,6 @@ from joblib import parallel_config
 from scipy.stats import loguniform, randint, uniform
 from sklearn.calibration import CalibratedClassifierCV
 from sklearn.frozen import FrozenEstimator
-from sklearn.isotonic import IsotonicRegression
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import average_precision_score, log_loss, roc_auc_score
 from sklearn.model_selection import RandomizedSearchCV, StratifiedKFold
@@ -112,9 +111,12 @@ def build_xgb_pipeline(seed: int) -> Pipeline:
 
 
 def choose_calibration(model, X_val, y_val, seed: int) -> dict:
-    """Compare no calibration, sigmoid and isotonic on the validation set.
+    """Compare no calibration with sigmoid (Platt) calibration on the validation set.
 
-    Each calibrator is fitted and scored with 5-fold cross-validation inside the
+    Isotonic calibration is left out on purpose. It turns the scores into a few flat steps:
+    here it put 27% of applicants exactly at the 0.1% or 99.9% bound, for the same ranking.
+
+    The calibrator is fitted and scored with 5-fold cross-validation inside the
     validation set, so the choice never looks at the test set. Calibration is used
     only if it beats the raw model's log loss by CALIBRATION_MIN_GAIN.
     """
@@ -122,24 +124,20 @@ def choose_calibration(model, X_val, y_val, seed: int) -> dict:
     p = np.clip(model.predict_proba(X_val)[:, 1].astype(float), 1e-6, 1 - 1e-6)
     logit = np.log(p / (1 - p)).reshape(-1, 1)
 
-    oof = {name: np.empty_like(p) for name in ("none", "sigmoid", "isotonic")}
+    oof = {name: np.empty_like(p) for name in ("none", "sigmoid")}
     for tr, te in StratifiedKFold(5, shuffle=True, random_state=seed).split(logit, y):
         oof["none"][te] = p[te]
         oof["sigmoid"][te] = (
             LogisticRegression(C=1e6).fit(logit[tr], y[tr]).predict_proba(logit[te])[:, 1]
-        )
-        oof["isotonic"][te] = (
-            IsotonicRegression(out_of_bounds="clip").fit(p[tr], y[tr]).predict(p[te])
         )
 
     # Score every option with the same clipping the deployed model applies.
     cv_log_loss = {
         name: round(float(log_loss(y, np.clip(v, 0.001, 0.999))), 4) for name, v in oof.items()
     }
-    best = min(("sigmoid", "isotonic"), key=cv_log_loss.get)
-    gain = (cv_log_loss["none"] - cv_log_loss[best]) / cv_log_loss["none"]
+    gain = (cv_log_loss["none"] - cv_log_loss["sigmoid"]) / cv_log_loss["none"]
     return {
-        "method": best if gain >= CALIBRATION_MIN_GAIN else "none",
+        "method": "sigmoid" if gain >= CALIBRATION_MIN_GAIN else "none",
         "cv_log_loss_on_validation": cv_log_loss,
         "rule": f"calibrate only if log loss improves by >= {CALIBRATION_MIN_GAIN:.0%}",
     }
