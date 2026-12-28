@@ -35,14 +35,20 @@ NOMINAL = ["person_home_ownership", "loan_intent"]
 
 FEATURES = NUMERIC + ORDINAL + NOMINAL
 
-# Predicted risk may only go up (+1) as these features go up. Standard practice in
-# credit scoring: a worse grade, a higher rate or a larger loan relative to income
-# should never make an applicant look safer.
+# Predicted risk may only go up (+1) or only go down (-1) as these features go up.
+# Standard practice in credit scoring: a worse grade, a higher rate or a larger loan
+# relative to income should never make an applicant look safer.
+#
+# Loan amount and income need their own constraints. Constraining only their ratio is not
+# enough: asking for a larger loan changes loan_amnt as well as loan_percent_income, and
+# an unconstrained loan_amnt could lower the score by more than the ratio raised it.
 MONOTONE_CONSTRAINTS = {
     "loan_grade": 1,
     "loan_int_rate": 1,
     "loan_percent_income": 1,
     "cb_person_default_on_file": 1,
+    "loan_amnt": 1,
+    "person_income": -1,
 }
 
 
