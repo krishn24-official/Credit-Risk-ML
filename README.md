@@ -34,6 +34,9 @@ are in [`models/model_card.json`](models/model_card.json) and at
   but not the loan amount or income: asking for a 10% larger loan made 49% of test applicants
   look safer. Closing that gap cost 0.015 ROC-AUC (0.949 to 0.934). It is a deliberate trade:
   credit models are expected to behave in a way that can be explained.
+- **Reasons for every score.** The API returns the factors that moved the score most, using
+  SHAP values computed by XGBoost itself. Loan amount, income and their ratio are reported as
+  one factor, because the model splits the credit between them almost arbitrarily.
 - **Honest probabilities.** Scores are kept between 0.1% and 99.9%. An earlier version
   used class weights plus isotonic calibration and returned exactly 0% or 100% for 15.7% of
   applicants. Sigmoid calibration is now tested on a validation set and applied only if it
@@ -71,8 +74,9 @@ credit_risk/             Training package
   train.py               hyperparameter search, calibration check, threshold, model card
   evaluate.py            ROC-AUC, PR-AUC, KS, Brier, bootstrap confidence intervals
   model.py               probability clipping wrapper
+  explain.py             reasons for a score (SHAP values)
 models/                  Trained model and model card
-tests/                   API tests (run on every push by GitHub Actions)
+tests/                   API and explanation tests (run on every push by GitHub Actions)
 credit_risk.ipynb        First exploration: EDA and the original model
 credit_risk_dataset.csv  Training data
 ```
@@ -110,8 +114,15 @@ curl -X POST https://credit-risk-ml-hih2.onrender.com/predict \
 ```
 
 ```json
-{"default_probability": 0.0427, "default_prediction": 0, "threshold": 0.1667, "result": "Low Risk"}
+{"default_probability": 0.104, "default_prediction": 0, "threshold": 0.1667, "result": "Low Risk",
+ "reasons": [
+   {"factor": "Loan size compared with income", "effect": "lowers", "impact": -0.59},
+   {"factor": "Loan grade", "effect": "lowers", "impact": -0.46},
+   {"factor": "Home ownership", "effect": "raises", "impact": 0.22},
+   {"factor": "Employment length", "effect": "lowers", "impact": -0.15}]}
 ```
+
+`impact` is in log-odds, before clipping. It explains the model, not the cause of a default.
 
 `loan_percent_income` is computed by the server from `loan_amnt / person_income`.
 

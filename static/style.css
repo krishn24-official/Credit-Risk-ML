@@ -730,6 +730,21 @@ input[type="range"]:focus-visible { outline: 2px solid var(--accent); outline-of
 .verdict-title { font-weight: 700; font-size: 1.05rem; }
 .verdict-sub { font-size: 0.85rem; color: var(--ink-2); }
 
+/* ============ Reasons ============ */
+.reasons { margin-bottom: 16px; }
+.reasons h3 { margin: 0 0 8px; font-size: 0.85rem; color: var(--ink-2); }
+.reasons ul { margin: 0; padding: 0; list-style: none; }
+.reasons li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  font-size: 0.9rem;
+  border-bottom: 1px solid var(--line);
+}
+.reasons li:last-child { border-bottom: 0; }
+
 /* ============ Stats ============ */
 .stats {
   display: grid;

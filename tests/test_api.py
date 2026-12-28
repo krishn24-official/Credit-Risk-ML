@@ -56,7 +56,7 @@ def test_model_info(client):
 
 def test_predict_response(client):
     body = predict(client)
-    assert set(body) == {"default_probability", "default_prediction", "threshold", "result"}
+    assert set(body) == {"default_probability", "default_prediction", "threshold", "result", "reasons"}
     assert 0.001 <= body["default_probability"] <= 0.999
     assert body["default_prediction"] == int(body["default_probability"] >= body["threshold"])
     assert body["result"] == ("High Risk" if body["default_prediction"] else "Low Risk")
@@ -76,6 +76,12 @@ def test_strong_and_risky_applicants(client):
     assert strong["result"] == "Low Risk"
     assert risky["result"] == "High Risk"
     assert risky["default_probability"] < 1.0  # clipped, never a false certainty
+
+
+def test_reasons_name_what_drives_a_risky_score(client):
+    body = predict(client, loan_amnt=20000, person_income=30000, loan_grade="F")
+    raising = {r["factor"] for r in body["reasons"] if r["effect"] == "raises"}
+    assert {"Loan size compared with income", "Loan grade"} <= raising
 
 
 def test_risk_never_falls_as_grade_worsens(client):

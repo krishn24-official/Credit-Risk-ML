@@ -11,6 +11,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, computed_field, model_validator
 
+from credit_risk.explain import reasons
 from credit_risk.features import loan_percent_income as compute_loan_percent_income
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -145,4 +146,5 @@ def predict(data: LoanApplication):
         "default_prediction": int(prediction),
         "threshold": round(threshold, 4),
         "result": "High Risk" if prediction else "Low Risk",
+        "reasons": reasons(ml_model["model"], input_df),
     }

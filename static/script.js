@@ -45,6 +45,8 @@
   const verdict = $("#verdict");
   const verdictTitle = $("#verdictTitle");
   const verdictSub = $("#verdictSub");
+  const reasonsBox = $("#reasons");
+  const reasonList = $("#reasonList");
   const thresholdOut = $("#thresholdOut");
   const marginOut = $("#marginOut");
   const historyList = $("#historyList");
@@ -236,6 +238,18 @@
     thresholdTitle.textContent = `Decision cutoff: ${fmtPct(t)}. Applicants at or above it are High Risk.`;
   }
 
+  function renderReasons(reasons) {
+    reasonList.replaceChildren(...reasons.map((r) => {
+      const li = document.createElement("li");
+      const effect = document.createElement("span");
+      effect.className = `tag ${r.effect === "raises" ? "high" : "low"}`;
+      effect.textContent = r.effect === "raises" ? "Raises risk" : "Lowers risk";
+      li.append(r.factor, effect);
+      return li;
+    }));
+    reasonsBox.hidden = reasons.length === 0;
+  }
+
   function renderResult(data) {
     const p = data.default_probability;
     const t = data.threshold;
@@ -256,6 +270,8 @@
     verdictSub.textContent = high
       ? `Probability is at or above the ${fmtPct(t)} cutoff. Likely to default.`
       : `Probability is below the ${fmtPct(t)} cutoff. Unlikely to default.`;
+
+    renderReasons(data.reasons || []);
 
     thresholdOut.textContent = fmtPct(t);
     const margin = (p - t) * 100;
