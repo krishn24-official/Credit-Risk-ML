@@ -16,11 +16,11 @@ training or tuning:
 
 | Metric | XGBoost | Logistic regression baseline |
 |---|---|---|
-| ROC-AUC | **0.949** (95% CI 0.942–0.956) | 0.873 |
-| PR-AUC | **0.908** (95% CI 0.897–0.919) | 0.722 |
-| Gini | 0.899 | 0.746 |
-| KS | 0.767 | 0.613 |
-| Brier score (lower is better) | 0.051 | 0.102 |
+| ROC-AUC | **0.934** (95% CI 0.926–0.942) | 0.873 |
+| PR-AUC | **0.888** (95% CI 0.876–0.901) | 0.722 |
+| Gini | 0.868 | 0.746 |
+| KS | 0.736 | 0.613 |
+| Brier score (lower is better) | 0.056 | 0.102 |
 
 The confidence intervals come from 1,000 bootstrap resamples of the test set. All numbers
 are in [`models/model_card.json`](models/model_card.json) and at
@@ -29,23 +29,25 @@ are in [`models/model_card.json`](models/model_card.json) and at
 ## What makes it more than a notebook model
 
 - **Monotonic constraints.** Risk can only go up with a worse loan grade, a higher interest
-  rate, a higher loan-to-income ratio or a previous default. An unconstrained first version
-  scored grade E as safer than grade D. Credit models are expected to behave in a way that
-  can be explained, so the rule is built into the model.
+  rate, a larger loan, a lower income or a previous default. An unconstrained first version
+  scored grade E as safer than grade D. A second version constrained the loan-to-income ratio
+  but not the loan amount or income: asking for a 10% larger loan made 49% of test applicants
+  look safer. Closing that gap cost 0.015 ROC-AUC (0.949 to 0.934). It is a deliberate trade:
+  credit models are expected to behave in a way that can be explained.
 - **Honest probabilities.** Scores are kept between 0.1% and 99.9%. An earlier version
   used class weights plus isotonic calibration and returned exactly 0% or 100% for 15.7% of
-  applicants. Calibration is now tested on a validation set and applied only if it improves
-  log loss by at least 1% (it didn't, so none is applied).
+  applicants. Sigmoid calibration is now tested on a validation set and applied only if it
+  improves log loss by at least 1% (it didn't, so none is applied).
 - **Cost-based decision threshold.** The threshold is set from a business assumption:
   approving an applicant who defaults costs 5× as much as rejecting one who would have
   repaid, so threshold = 1 / (1 + 5) = 0.167. The trade-off for other cost ratios:
 
   | Cost ratio | Threshold | Precision | Recall | Approval rate |
   |---|---|---|---|---|
-  | 1 | 0.500 | 0.951 | 0.757 | 82.6% |
-  | 3 | 0.250 | 0.796 | 0.824 | 77.4% |
-  | **5 (used)** | **0.167** | **0.673** | **0.854** | **72.2%** |
-  | 8 | 0.111 | 0.579 | 0.893 | 66.2% |
+  | 1 | 0.500 | 0.973 | 0.734 | 83.5% |
+  | 3 | 0.250 | 0.777 | 0.792 | 77.7% |
+  | **5 (used)** | **0.167** | **0.642** | **0.826** | **71.9%** |
+  | 8 | 0.111 | 0.532 | 0.877 | 63.9% |
 
 - **No training/serving mismatch.** The API and the training code compute
   `loan_percent_income` with the same function, and apply the same data-validity rules.
@@ -127,5 +129,7 @@ did).
   review.
 - The training data covers ages 20–94. The API accepts 18–100, so scores for ages 18–19
   are an extrapolation.
+- Every renter in the data with a loan above 30% of income defaulted. Real borrowers do not
+  behave like that, so the data is probably partly synthetic and the scores are optimistic.
 - The dataset's origin and time period are unknown, and the model has not been validated
   on real applicants. This is a portfolio project, not a lending tool.

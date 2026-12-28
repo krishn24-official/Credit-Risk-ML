@@ -1,8 +1,8 @@
 {
   "model": "XGBoost with monotonic constraints, probabilities clipped to [0.001, 0.999]",
-  "version": "20261121-151146-df1d64f",
-  "trained_at": "2026-11-21T15:11:46+00:00",
-  "git_sha": "df1d64f5e1c75cf99f6d408ed831fcab81a54cfd-dirty",
+  "version": "20261228-170843-b0c99fc",
+  "trained_at": "2026-12-28T17:08:43+00:00",
+  "git_sha": "b0c99fcb738cfbecdabc7faf793d4f896e320819",
   "intended_use": "Portfolio demonstration of probability-of-default modelling. Not for real lending decisions.",
   "data": {
     "source": "credit_risk_dataset.csv",
@@ -35,14 +35,15 @@
     "loan_grade": 1,
     "loan_int_rate": 1,
     "loan_percent_income": 1,
-    "cb_person_default_on_file": 1
+    "cb_person_default_on_file": 1,
+    "loan_amnt": 1,
+    "person_income": -1
   },
   "calibration": {
     "method": "none",
     "cv_log_loss_on_validation": {
-      "none": 0.1925,
-      "sigmoid": 0.1924,
-      "isotonic": 0.192
+      "none": 0.2168,
+      "sigmoid": 0.2151
     },
     "rule": "calibrate only if log loss improves by >= 1%"
   },
@@ -55,18 +56,18 @@
     "method": "cost-based: threshold = 1 / (1 + cost_ratio)",
     "cost_ratio": 5.0,
     "assumption": "Approving an applicant who defaults costs 5x as much as rejecting an applicant who would have repaid.",
-    "f1_optimal_threshold_for_comparison": 0.4874
+    "f1_optimal_threshold_for_comparison": 0.5409
   },
   "hyperparameters": {
-    "colsample_bytree": 0.9861007321563079,
-    "gamma": 0.9145303232274571,
-    "learning_rate": 0.13901224934520615,
+    "colsample_bytree": 0.9183170677744404,
+    "gamma": 1.7800106836351326,
+    "learning_rate": 0.043553709743773344,
     "max_depth": 6,
-    "min_child_weight": 4,
-    "n_estimators": 549,
-    "reg_alpha": 0.04187023176257685,
-    "reg_lambda": 1.8830411164464738,
-    "subsample": 0.8904365334890646
+    "min_child_weight": 2,
+    "n_estimators": 250,
+    "reg_alpha": 0.024934120524149565,
+    "reg_lambda": 1.2169963323840998,
+    "subsample": 0.7146165008513138
   },
   "search": {
     "n_iter": 40,
@@ -77,56 +78,56 @@
   "metrics": {
     "test": {
       "deployed_model": {
-        "roc_auc": 0.9494,
-        "gini": 0.8988,
-        "pr_auc": 0.9082,
-        "ks": 0.7668,
-        "brier": 0.0508,
-        "log_loss": 0.1846,
+        "roc_auc": 0.934,
+        "gini": 0.8681,
+        "pr_auc": 0.8881,
+        "ks": 0.7364,
+        "brier": 0.0557,
+        "log_loss": 0.207,
         "roc_auc_ci95": [
-          0.9423,
-          0.9559
+          0.9259,
+          0.9416
         ],
         "pr_auc_ci95": [
-          0.8969,
-          0.9186
+          0.8758,
+          0.9006
         ],
         "at_threshold": {
           "threshold": 0.1667,
-          "precision": 0.6728,
-          "recall": 0.854,
-          "f1": 0.7526,
-          "approval_rate": 0.7223,
+          "precision": 0.6423,
+          "recall": 0.8258,
+          "f1": 0.7226,
+          "approval_rate": 0.7188,
           "confusion": {
-            "tn": 4475,
-            "fp": 589,
-            "fn": 207,
-            "tp": 1211
+            "tn": 4412,
+            "fp": 652,
+            "fn": 247,
+            "tp": 1171
           }
         },
         "at_f1_optimal_threshold": {
-          "threshold": 0.4874,
-          "precision": 0.9464,
-          "recall": 0.7588,
-          "f1": 0.8423,
-          "approval_rate": 0.8246,
+          "threshold": 0.5409,
+          "precision": 0.982,
+          "recall": 0.732,
+          "f1": 0.8388,
+          "approval_rate": 0.8369,
           "confusion": {
-            "tn": 5003,
-            "fp": 61,
-            "fn": 342,
-            "tp": 1076
+            "tn": 5045,
+            "fp": 19,
+            "fn": 380,
+            "tp": 1038
           }
         },
         "min_probability": 0.001,
         "max_probability": 0.999
       },
       "xgboost_raw_unclipped": {
-        "roc_auc": 0.9494,
-        "gini": 0.8988,
-        "pr_auc": 0.9082,
-        "ks": 0.7668,
-        "brier": 0.0508,
-        "log_loss": 0.1846
+        "roc_auc": 0.934,
+        "gini": 0.8681,
+        "pr_auc": 0.8881,
+        "ks": 0.7364,
+        "brier": 0.0557,
+        "log_loss": 0.207
       },
       "logistic_regression_baseline": {
         "roc_auc": 0.8731,
@@ -137,8 +138,8 @@
         "log_loss": 0.3398
       }
     },
-    "fit_roc_auc": 0.98,
-    "cv_pr_auc": 0.9007
+    "fit_roc_auc": 0.9401,
+    "cv_pr_auc": 0.8806
   },
   "library_versions": {
     "python": "3.13.5",

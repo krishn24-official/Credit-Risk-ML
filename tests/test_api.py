@@ -88,6 +88,16 @@ def test_risk_never_falls_as_interest_rate_rises(client):
     assert probs == sorted(probs)
 
 
+def test_risk_never_falls_as_the_loan_grows(client):
+    probs = [predict(client, loan_amnt=a)["default_probability"] for a in range(1000, 35001, 2000)]
+    assert probs == sorted(probs)
+
+
+def test_risk_never_falls_as_income_falls(client):
+    probs = [predict(client, person_income=i)["default_probability"] for i in range(150000, 14000, -9000)]
+    assert probs == sorted(probs)
+
+
 def test_previous_default_never_lowers_risk(client):
     assert (
         predict(client, cb_person_default_on_file="Y")["default_probability"]
